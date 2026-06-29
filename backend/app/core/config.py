@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     
     # Storage
     USE_LOCAL_STORAGE: bool = True
-    LOCAL_STORAGE_PATH: str = "./uploads"
+    LOCAL_STORAGE_PATH: str = "C:\\Users\\gokha\\OneDrive\\Documents\\intelli_doc_archive"
     
     # AWS S3
     AWS_ACCESS_KEY_ID: Optional[str] = None
