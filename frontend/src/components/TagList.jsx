@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
 
-function TagList({ selectedTag, onTagSelect, searchTags }) {
+function TagList({ selectedTag, onTagSelect, searchTags, refreshTrigger }) {
   const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(false);
 
-  console.log('TagList rendered with selectedTag:', selectedTag, 'searchTags:', searchTags);
+  console.log('TagList rendered with selectedTag:', selectedTag, 'searchTags:', searchTags, 'refreshTrigger:', refreshTrigger);
 
   const fetchTags = async () => {
     setLoading(true);
@@ -23,7 +23,7 @@ function TagList({ selectedTag, onTagSelect, searchTags }) {
 
   useEffect(() => {
     fetchTags();
-  }, []);
+  }, [refreshTrigger]);
 
   // Filter tags based on search query
   const filteredTags = tags.filter(tag => {

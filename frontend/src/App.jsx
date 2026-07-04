@@ -10,6 +10,7 @@ function App() {
   const [selectedTag, setSelectedTag] = useState(null)
   const [searchTags, setSearchTags] = useState([])
   const [loading, setLoading] = useState(false)
+  const [tagListRefresh, setTagListRefresh] = useState(0)
 
   const fetchDocuments = async (tag = null, searchTags = []) => {
     setLoading(true)
@@ -34,12 +35,16 @@ function App() {
   const handleUploadSuccess = (uploadedDoc) => {
     // Refresh documents to show the new one
     fetchDocuments(selectedTag, searchTags)
+    // Refresh tags to include new tags from uploaded document
+    setTagListRefresh(prev => prev + 1)
   }
 
   const handleDeleteDocument = async (documentId) => {
     try {
       await api.deleteDocument(documentId)
       fetchDocuments(selectedTag, searchTags)
+      // Refresh tags to remove tags from deleted document
+      setTagListRefresh(prev => prev + 1)
     } catch (error) {
       console.error('Failed to delete document:', error)
     }
@@ -52,6 +57,8 @@ function App() {
     console.log('Tags is array:', Array.isArray(updatedDoc.tags));
     // Refresh documents to get fresh data
     fetchDocuments(selectedTag, searchTags);
+    // Refresh tags to include updated tags
+    setTagListRefresh(prev => prev + 1)
   }
 
   const handleTagSelect = (tag) => {
@@ -97,6 +104,7 @@ function App() {
                 selectedTag={selectedTag} 
                 onTagSelect={handleTagSelect}
                 searchTags={searchTags}
+                refreshTrigger={tagListRefresh}
               />
             </div>
             

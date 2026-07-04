@@ -35,6 +35,11 @@ class StorageService(ABC):
     async def file_exists(self, key: str) -> bool:
         """Check if a file exists"""
         pass
+    
+    @abstractmethod
+    def get_local_path(self, key: str) -> Optional[str]:
+        """Get the local file path for a given key (if applicable)"""
+        pass
 
 
 class LocalStorageService(StorageService):
@@ -85,6 +90,13 @@ class LocalStorageService(StorageService):
     async def file_exists(self, key: str) -> bool:
         """Check if a file exists in local storage"""
         return self._get_file_path(key).exists()
+    
+    def get_local_path(self, key: str) -> Optional[str]:
+        """Get the local file path for a given key (for local storage only)"""
+        file_path = self._get_file_path(key)
+        if file_path.exists():
+            return str(file_path)
+        return None
 
 
 class S3StorageService(StorageService):
@@ -162,6 +174,11 @@ class S3StorageService(StorageService):
             if e.response['Error']['Code'] == '404':
                 return False
             raise
+    
+    def get_local_path(self, key: str) -> Optional[str]:
+        """Get the local file path (not applicable for S3)"""
+        # S3 doesn't have local file paths
+        return None
 
 
 def get_storage_service() -> StorageService:

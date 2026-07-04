@@ -2,6 +2,8 @@ from sqlalchemy.orm import Session
 from app.models.document import Document
 from app.services.storage import get_storage_service
 from app.services.tag_dictionary import TagDictionaryService
+from app.services.document_tag_extractor import DocumentTagExtractor
+from app.core.config import settings
 from fastapi import UploadFile
 import uuid
 from datetime import datetime
@@ -15,6 +17,7 @@ class DocumentService:
         self.db = db
         self.storage = get_storage_service()
         self.tag_dictionary = TagDictionaryService()
+        self.tag_extractor = DocumentTagExtractor(max_tags=settings.MAX_EXTRACTED_TAGS)
     
     async def upload_document(
         self, 
@@ -38,10 +41,36 @@ class DocumentService:
         
         print(f"File uploaded to storage")
         
-        # Extract tags from filename if no tags provided
+        # Extract tags from filename and content only if no tags provided
         if not tags:
+            # Extract tags from filename
             tags = self.tag_dictionary.extract_tags_from_filename(file.filename)
             print(f"Extracted tags from filename: {tags}")
+            
+            # Extract tags from document content
+            print(f"Starting content tag extraction for s3_key: {s3_key}")
+            try:
+                # Get local file path for extraction
+                local_file_path = self.storage.get_local_path(s3_key)
+                print(f"Local file path: {local_file_path}")
+                if local_file_path:
+                    content_tags = self.tag_extractor.extract_tags_with_fallback(local_file_path)
+                    print(f"Extracted tags from content: {content_tags}")
+                    
+                    # Merge tags (avoid duplicates)
+                    if content_tags:
+                        merged_tags = list(set(tags + content_tags))
+                        tags = merged_tags
+                        print(f"Merged tags: {tags}")
+                else:
+                    print("No local file path available for extraction")
+            except Exception as e:
+                print(f"Error extracting tags from content: {e}")
+                import traceback
+                traceback.print_exc()
+                # Continue with filename tags only
+        else:
+            print(f"Using user-provided tags: {tags}")
         
         # Create document record
         document = Document(

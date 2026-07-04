@@ -33,6 +33,9 @@ class Settings(BaseSettings):
         ".xlsx", ".xls"
     ]
     
+    # Tag Extraction
+    MAX_EXTRACTED_TAGS: int = 5
+    
     # Security (for future multi-user)
     SECRET_KEY: str = "your-secret-key-change-in-production"
     ALGORITHM: str = "HS256"

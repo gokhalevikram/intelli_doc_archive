@@ -43,6 +43,7 @@ function DocumentList({ documents, onDelete, onTagsUpdate }) {
     setEditTags('');
   };
 
+
   if (documents.length === 0) {
     return (
       <div className="bg-white rounded-lg shadow-md p-6">

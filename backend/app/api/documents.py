@@ -6,6 +6,7 @@ from pydantic import BaseModel, field_validator, field_serializer
 from typing import Optional, List, Union
 from datetime import datetime
 import json
+import uuid
 
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -173,3 +174,91 @@ async def search_documents_by_tags(
     document_service = DocumentService(db)
     documents = document_service.search_documents_by_tags(request.tags)
     return documents
+
+
+@router.post("/{document_id}/extract-tags", response_model=DocumentResponse)
+async def extract_document_tags(
+    document_id: str,
+    db: Session = Depends(get_db)
+):
+    """Extract tags from document content and update the document"""
+    document_service = DocumentService(db)
+    document = document_service.get_document(document_id)
+    
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    
+    try:
+        # Get local file path for extraction
+        local_file_path = document_service.storage.get_local_path(document.s3_key)
+        if not local_file_path:
+            raise HTTPException(status_code=400, detail="Cannot extract tags from non-local storage")
+        
+        # Extract tags from document content
+        content_tags = document_service.tag_extractor.extract_tags_with_fallback(local_file_path)
+        
+        # Get existing tags
+        existing_tags = json.loads(document.tags) if document.tags else []
+        
+        # Merge tags (avoid duplicates)
+        merged_tags = list(set(existing_tags + content_tags))
+        
+        # Update document with merged tags
+        document = document_service.update_tags(document_id, merged_tags)
+        
+        return document
+    except Exception as e:
+        print(f"Error extracting tags from document: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+class PreviewTagsResponse(BaseModel):
+    filename_tags: List[str]
+    content_tags: List[str]
+    merged_tags: List[str]
+
+
+@router.post("/preview-tags", response_model=PreviewTagsResponse)
+async def preview_document_tags(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    """Preview tags from filename and document content before final upload"""
+    document_service = DocumentService(db)
+    
+    try:
+        # Extract tags from filename
+        filename_tags = document_service.tag_dictionary.extract_tags_from_filename(file.filename)
+        
+        # Upload file temporarily for content extraction
+        file_extension = file.filename.split('.')[-1] if '.' in file.filename else ''
+        temp_filename = f"temp_{uuid.uuid4()}.{file_extension}"
+        temp_s3_key = f"temp/{temp_filename}"
+        
+        await document_service.storage.upload_file(file, temp_s3_key)
+        
+        # Extract tags from document content
+        local_file_path = document_service.storage.get_local_path(temp_s3_key)
+        content_tags = []
+        
+        if local_file_path:
+            content_tags = document_service.tag_extractor.extract_tags_with_fallback(local_file_path)
+        
+        # Clean up temporary file
+        await document_service.storage.delete_file(temp_s3_key)
+        
+        # Merge tags (avoid duplicates)
+        merged_tags = list(set(filename_tags + content_tags))
+        
+        return PreviewTagsResponse(
+            filename_tags=filename_tags,
+            content_tags=content_tags,
+            merged_tags=merged_tags
+        )
+    except Exception as e:
+        print(f"Error previewing tags: {e}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))

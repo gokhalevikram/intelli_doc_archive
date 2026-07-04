@@ -123,4 +123,35 @@ export const api = {
 
     return response.json();
   },
+
+  async extractDocumentTags(documentId) {
+    const response = await fetch(`${API_URL}/api/documents/${documentId}/extract-tags`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to extract document tags');
+    }
+
+    return response.json();
+  },
+
+  async previewTags(file) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await fetch(`${API_URL}/api/documents/preview-tags`, {
+      method: 'POST',
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error('Failed to preview tags');
+    }
+
+    return response.json();
+  },
 };

@@ -4,25 +4,31 @@ import { api } from '../services/api';
 function FileUpload({ onUploadSuccess }) {
   const [file, setFile] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
   const [tags, setTags] = useState('');
-  const [tagList, setTagList] = useState([]);
+  const [previewData, setPreviewData] = useState(null);
 
   const handleFileChange = async (e) => {
     const selectedFile = e.target.files[0];
     if (selectedFile) {
       setFile(selectedFile);
       setError(null);
+      setPreviewData(null);
       
-      // Auto-extract tags from filename
+      // Preview tags from both filename and content
+      setPreviewing(true);
       try {
-        const extractedTags = await api.extractTagsFromFilename(selectedFile.name);
-        console.log('Extracted tags:', extractedTags);
-        setTags(extractedTags.join(', '));
+        const preview = await api.previewTags(selectedFile);
+        console.log('Preview tags:', preview);
+        setPreviewData(preview);
+        setTags(preview.merged_tags.join(', '));
       } catch (err) {
-        console.error('Failed to extract tags:', err);
-        // Don't show error, just leave tags empty
+        console.error('Failed to preview tags:', err);
+        setError('Failed to extract tags from file. You can still upload with manual tags.');
+      } finally {
+        setPreviewing(false);
       }
     }
   };
@@ -50,7 +56,7 @@ function FileUpload({ onUploadSuccess }) {
       onUploadSuccess(result);
       setFile(null);
       setTags('');
-      setTagList([]);
+      setPreviewData(null);
       setSuccess(true);
       // Reset file input
       document.getElementById('file-input').value = '';
@@ -89,8 +95,76 @@ function FileUpload({ onUploadSuccess }) {
         </div>
 
         {file && (
-          <div className="text-sm text-gray-600">
-            Selected: {file.name} ({(file.size / 1024).toFixed(2)} KB)
+          <div>
+            <div className="text-sm text-gray-600 mb-2">
+              Selected: {file.name} ({(file.size / 1024).toFixed(2)} KB)
+            </div>
+            
+            {previewing && (
+              <div className="text-sm text-blue-600 mb-2">
+                Extracting tags from document content...
+              </div>
+            )}
+            
+            {previewData && (
+              <div className="bg-gray-50 rounded-md p-4 mb-4">
+                <h3 className="text-sm font-semibold text-gray-700 mb-2">Extracted Tags</h3>
+                
+                <div className="mb-3">
+                  <span className="text-xs text-gray-700" style={{fontWeight: 'bold'}}>From Filename:</span>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {previewData.filename_tags.length > 0 ? (
+                      previewData.filename_tags.map((tag, index) => (
+                        <span key={`filename-${index}`}>
+                          <span className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-full">
+                            {tag}
+                          </span>
+                          {index < previewData.filename_tags.length - 1 && <span className="mx-1 text-gray-400">, </span>}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-gray-400 italic">No tags found</span>
+                    )}
+                  </div>
+                </div>
+                
+                <div className="mb-3">
+                  <span className="text-xs text-gray-700" style={{fontWeight: 'bold'}}>From Content:</span>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {previewData.content_tags.length > 0 ? (
+                      previewData.content_tags.map((tag, index) => (
+                        <span key={`content-${index}`}>
+                          <span className="px-2 py-1 text-xs bg-green-100 text-green-700 rounded-full">
+                            {tag}
+                          </span>
+                          {index < previewData.content_tags.length - 1 && <span className="mx-1 text-gray-400">, </span>}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-gray-400 italic">No tags found</span>
+                    )}
+                  </div>
+                </div>
+                
+                <div>
+                  <span className="text-xs text-gray-700" style={{fontWeight: 'bold'}}>Merged Tags:</span>
+                  <div className="flex flex-wrap gap-1 mt-1">
+                    {previewData.merged_tags.length > 0 ? (
+                      previewData.merged_tags.map((tag, index) => (
+                        <span key={`merged-${index}`}>
+                          <span className="px-2 py-1 text-xs bg-purple-100 text-purple-700 rounded-full">
+                            {tag}
+                          </span>
+                          {index < previewData.merged_tags.length - 1 && <span className="mx-1 text-gray-400">, </span>}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-gray-400 italic">No tags found</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -109,14 +183,14 @@ function FileUpload({ onUploadSuccess }) {
             />
             <button
               onClick={handleUpload}
-              disabled={!file || uploading}
+              disabled={!file || uploading || previewing}
               className={`px-4 py-2 rounded-md text-white font-medium ${
-                !file || uploading
+                !file || uploading || previewing
                   ? 'bg-gray-400 cursor-not-allowed'
                   : 'bg-green-600 hover:bg-green-700'
               }`}
             >
-              Upload
+              {uploading ? 'Uploading...' : 'Upload'}
             </button>
           </div>
           <p className="text-xs text-gray-500 mt-1">
